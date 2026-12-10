@@ -1,0 +1,46 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 编译（不签名）
+        run: |
+          xcodebuild \
+            -project LxMusicPad.xcodeproj \
+            -scheme LxMusicPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 打包成未签名 ipa
+        run: |
+          rm -rf Payload
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LxMusicPad.app Payload/
+          zip -qry LxMusicPad-unsigned.ipa Payload
+          ls -lh LxMusicPad-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LxMusicPad-unsigned-ipa
+          path: LxMusicPad-unsigned.ipa
+          if-no-files-found: error
